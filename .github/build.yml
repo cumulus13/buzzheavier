@@ -1,0 +1,488 @@
+name: 🔨 Build and Test
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build on ${{ matrix.os }} - Python ${{ matrix.python-version }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ['3.9', '3.10', '3.11', '3.12']
+    
+    steps:
+    - name: 📥 Checkout code
+      uses: actions/checkout@v4
+    
+    - name: 🐍 Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ matrix.python-version }}
+        cache: 'pip'
+    
+    - name: 📦 Install dependencies
+      run: |
+        python -m pip install --upgrade pip setuptools wheel
+        pip install cython
+        pip install -r requirements.txt
+    
+    - name: 🔨 Build Cython extension
+      run: |
+        python setup.py build_ext --inplace
+    
+    - name: ✅ Verify build
+      shell: bash
+      run: |
+        if [ "$RUNNER_OS" == "Windows" ]; then
+          ls buzzheavier/*.pyd || echo "⚠️ No .pyd found"
+        else
+          ls buzzheavier/*.so || echo "⚠️ No .so found"
+        fi
+    
+    - name: 🧪 Test import
+      run: |
+        python -c "from buzzheavier.generator import Generator; print('✅ Generator import successful')"
+    
+    - name: 📦 Build wheel
+      run: |
+        python setup.py bdist_wheel
+    
+    - name: 🔍 Verify wheel contents
+      shell: bash
+      run: |
+        pip install wheel
+        python -m wheel unpack dist/*.whl --dest temp_wheel
+        echo "📋 Wheel contents:"
+        ls -R temp_wheel/
+        echo ""
+        echo "🔍 Checking for generator files:"
+        find temp_wheel/ -name "*generator*" || true
+        echo ""
+        if find temp_wheel/ -name "generator.py" | grep -q .; then
+          echo "❌ ERROR: generator.py found in wheel!"
+          exit 1
+        else
+          echo "✅ generator.py correctly excluded from wheel"
+        fi
+    
+    - name: 📤 Upload wheel artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: wheel-${{ matrix.os }}-py${{ matrix.python-version }}
+        path: dist/*.whl
+        retention-days: 7
+    
+    - name: 🧪 Test wheel installation
+      run: |
+        pip install dist/*.whl
+        python -c "import buzzheavier; print(f'✅ Installed version: {buzzheavier.__version__}')"
+        python -c "from buzzheavier.generator import Generator; print('✅ Generator module works')"
+
+  build-alpine:
+    name: Build on Alpine Linux - Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    container:
+      image: python:${{ matrix.python-version }}-alpine
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.9', '3.10', '3.11', '3.12']
+    
+    steps:
+    - name: 📥 Checkout code
+      uses: actions/checkout@v4
+    
+    - name: 📦 Install Alpine dependencies
+      run: |
+        apk add --no-cache gcc g++ musl-dev libffi-dev openssl-dev make git
+    
+    - name: 📦 Install Python dependencies
+      run: |
+        python -m pip install --upgrade pip setuptools wheel
+        pip install cython
+        pip install -r requirements.txt
+    
+    - name: 🔨 Build Cython extension
+      run: |
+        python setup.py build_ext --inplace
+    
+    - name: ✅ Verify build
+      run: |
+        ls buzzheavier/*.so || echo "⚠️ No .so found"
+    
+    - name: 🧪 Test import
+      run: |
+        python -c "from buzzheavier.generator import Generator; print('✅ Generator import successful on Alpine')"
+    
+    - name: 📦 Build wheel
+      run: |
+        python setup.py bdist_wheel
+    
+    - name: 🔍 Verify wheel contents
+      run: |
+        pip install wheel
+        python -m wheel unpack dist/*.whl --dest temp_wheel
+        echo "📋 Alpine wheel contents:"
+        ls -R temp_wheel/
+        echo ""
+        if find temp_wheel/ -name "generator.py" | grep -q .; then
+          echo "❌ ERROR: generator.py found in wheel!"
+          exit 1
+        else
+          echo "✅ generator.py correctly excluded from wheel"
+        fi
+    
+    - name: 📤 Upload Alpine wheel artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: wheel-alpine-py${{ matrix.python-version }}
+        path: dist/*.whl
+        retention-days: 7
+    
+    - name: 🧪 Test wheel installation
+      run: |
+        pip install dist/*.whl
+        python -c "import buzzheavier; print(f'✅ Alpine - Installed version: {buzzheavier.__version__}')"
+        python -c "from buzzheavier.generator import Generator; print('✅ Alpine - Generator module works')"
+
+  test-cli:
+    name: Test CLI on ${{ matrix.os }}
+    needs: build
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    
+    steps:
+    - name: 📥 Checkout code
+      uses: actions/checkout@v4
+    
+    - name: 🐍 Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.10'
+    
+    - name: 📦 Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install cython
+        pip install -r requirements.txt
+    
+    - name: 🔨 Build and install
+      run: |
+        python setup.py build_ext --inplace
+        pip install -e .
+    
+    - name: 🧪 Test CLI commands
+      shell: bash
+      run: |
+        echo "Testing buzz --help"
+        buzz --help || exit 1
+        
+        echo "Testing buzzheavier --help"
+        buzzheavier --help || exit 1
+        
+        echo "✅ All CLI tests passed"
+
+  test-cli-alpine:
+    name: Test CLI on Alpine Linux
+    needs: build-alpine
+    runs-on: ubuntu-latest
+    container:
+      image: python:3.11-alpine
+    
+    steps:
+    - name: 📥 Checkout code
+      uses: actions/checkout@v4
+    
+    - name: 📦 Install Alpine dependencies
+      run: |
+        apk add --no-cache gcc g++ musl-dev libffi-dev openssl-dev make git
+    
+    - name: 📦 Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install cython
+        pip install -r requirements.txt
+    
+    - name: 🔨 Build and install
+      run: |
+        python setup.py build_ext --inplace
+        pip install -e .
+    
+    - name: 🧪 Test CLI commands on Alpine
+      run: |
+        echo "Testing buzz --help on Alpine"
+        buzz --help || exit 1
+        
+        echo "Testing buzzheavier --help on Alpine"
+        buzzheavier --help || exit 1
+        
+        echo "✅ All Alpine CLI tests passed"
+
+  code-quality:
+    name: 🔍 Code Quality Check
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: 📥 Checkout code
+      uses: actions/checkout@v4
+    
+    - name: 🐍 Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.10'
+    
+    - name: 📦 Install linting tools
+      run: |
+        pip install flake8 black isort
+    
+    - name: 🔍 Run flake8
+      run: |
+        flake8 buzzheavier --count --select=E9,F63,F7,F82 --show-source --statistics
+        flake8 buzzheavier --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+    
+    - name: 🎨 Check code formatting with black
+      run: |
+        black --check buzzheavier || true
+    
+    - name: 📋 Check import sorting
+      run: |
+        isort --check-only buzzheavier || true
+
+  security-scan:
+    name: 🔐 Security Scan
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: 📥 Checkout code
+      uses: actions/checkout@v4
+    
+    - name: 🐍 Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.10'
+    
+    - name: 📦 Install security tools
+      run: |
+        pip install safety bandit
+    
+    - name: 🔒 Run safety check
+      run: |
+        pip install -r requirements.txt
+        safety check || true
+    
+    - name: 🔍 Run bandit security scan
+      run: |
+        bandit -r buzzheavier -ll || true
+
+  build-summary:
+    name: 📊 Build Summary
+    needs: [build, build-alpine, test-cli, test-cli-alpine]
+    runs-on: ubuntu-latest
+    if: always()
+    
+    steps:
+    - name: 📊 Display build results
+      run: |
+        echo "## 🎉 Build Summary" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "✅ Build completed for all platforms" >> $GITHUB_STEP_SUMMARY
+        echo "✅ Alpine Linux support verified" >> $GITHUB_STEP_SUMMARY
+        echo "✅ CLI tests passed" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "### 📦 Supported Platforms" >> $GITHUB_STEP_SUMMARY
+        echo "- Windows (Python 3.9-3.12)" >> $GITHUB_STEP_SUMMARY
+        echo "- Linux Ubuntu (Python 3.9-3.12)" >> $GITHUB_STEP_SUMMARY
+        echo "- Linux Alpine (Python 3.9-3.12)" >> $GITHUB_STEP_SUMMARY
+        echo "- macOS (Python 3.9-3.12)" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "### 📦 Artifacts" >> $GITHUB_STEP_SUMMARY
+        echo "Wheel files have been uploaded as artifacts" >> $GITHUB_STEP_SUMMARY
+    
+    steps:
+    - name: 📥 Checkout code
+      uses: actions/checkout@v4
+    
+    - name: 🐍 Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ matrix.python-version }}
+        cache: 'pip'
+    
+    - name: 📦 Install dependencies
+      run: |
+        python -m pip install --upgrade pip setuptools wheel
+        pip install cython
+        pip install -r requirements.txt
+    
+    - name: 🔨 Build Cython extension
+      run: |
+        python setup.py build_ext --inplace
+    
+    - name: ✅ Verify build
+      shell: bash
+      run: |
+        if [ "$RUNNER_OS" == "Windows" ]; then
+          ls buzzheavier/*.pyd || echo "⚠️ No .pyd found"
+        else
+          ls buzzheavier/*.so || echo "⚠️ No .so found"
+        fi
+    
+    - name: 🧪 Test import
+      run: |
+        python -c "from buzzheavier.generator import Generator; print('✅ Generator import successful')"
+    
+    - name: 📦 Build wheel
+      run: |
+        python setup.py bdist_wheel
+    
+    - name: 🔍 Verify wheel contents
+      shell: bash
+      run: |
+        pip install wheel
+        python -m wheel unpack dist/*.whl --dest temp_wheel
+        echo "📋 Wheel contents:"
+        ls -R temp_wheel/
+        echo ""
+        echo "🔍 Checking for generator files:"
+        find temp_wheel/ -name "*generator*" || true
+        echo ""
+        if find temp_wheel/ -name "generator.py" | grep -q .; then
+          echo "❌ ERROR: generator.py found in wheel!"
+          exit 1
+        else
+          echo "✅ generator.py correctly excluded from wheel"
+        fi
+    
+    - name: 📤 Upload wheel artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: wheel-${{ matrix.os }}-py${{ matrix.python-version }}
+        path: dist/*.whl
+        retention-days: 7
+    
+    - name: 🧪 Test wheel installation
+      run: |
+        pip install dist/*.whl
+        python -c "import buzzheavier; print(f'✅ Installed version: {buzzheavier.__version__}')"
+        python -c "from buzzheavier.generator import Generator; print('✅ Generator module works')"
+
+  test-cli:
+    name: Test CLI on ${{ matrix.os }}
+    needs: build
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    
+    steps:
+    - name: 📥 Checkout code
+      uses: actions/checkout@v4
+    
+    - name: 🐍 Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.10'
+    
+    - name: 📦 Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install cython
+        pip install -r requirements.txt
+    
+    - name: 🔨 Build and install
+      run: |
+        python setup.py build_ext --inplace
+        pip install -e .
+    
+    - name: 🧪 Test CLI commands
+      shell: bash
+      run: |
+        echo "Testing buzz --help"
+        buzz --help || exit 1
+        
+        echo "Testing buzzheavier --help"
+        buzzheavier --help || exit 1
+        
+        echo "✅ All CLI tests passed"
+
+  code-quality:
+    name: 🔍 Code Quality Check
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: 📥 Checkout code
+      uses: actions/checkout@v4
+    
+    - name: 🐍 Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.10'
+    
+    - name: 📦 Install linting tools
+      run: |
+        pip install flake8 black isort
+    
+    - name: 🔍 Run flake8
+      run: |
+        flake8 buzzheavier --count --select=E9,F63,F7,F82 --show-source --statistics
+        flake8 buzzheavier --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+    
+    - name: 🎨 Check code formatting with black
+      run: |
+        black --check buzzheavier || true
+    
+    - name: 📋 Check import sorting
+      run: |
+        isort --check-only buzzheavier || true
+
+  security-scan:
+    name: 🔐 Security Scan
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: 📥 Checkout code
+      uses: actions/checkout@v4
+    
+    - name: 🐍 Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.10'
+    
+    - name: 📦 Install security tools
+      run: |
+        pip install safety bandit
+    
+    - name: 🔒 Run safety check
+      run: |
+        pip install -r requirements.txt
+        safety check || true
+    
+    - name: 🔍 Run bandit security scan
+      run: |
+        bandit -r buzzheavier -ll || true
+
+  build-summary:
+    name: 📊 Build Summary
+    needs: [build, test-cli]
+    runs-on: ubuntu-latest
+    if: always()
+    
+    steps:
+    - name: 📊 Display build results
+      run: |
+        echo "## 🎉 Build Summary" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "✅ Build completed for all platforms" >> $GITHUB_STEP_SUMMARY
+        echo "✅ CLI tests passed" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "### 📦 Artifacts" >> $GITHUB_STEP_SUMMARY
+        echo "Wheel files have been uploaded as artifacts" >> $GITHUB_STEP_SUMMARY

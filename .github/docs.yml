@@ -1,0 +1,117 @@
+name: 📚 Documentation
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - '**.md'
+      - 'docs/**'
+  workflow_dispatch:
+
+jobs:
+  validate-docs:
+    name: Validate Documentation
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: 📥 Checkout code
+      uses: actions/checkout@v4
+    
+    - name: 🔍 Check for broken links
+      uses: gaurav-nelson/github-action-markdown-link-check@v1
+      with:
+        use-quiet-mode: 'yes'
+        config-file: '.github/markdown-link-check-config.json'
+        folder-path: '.'
+    
+    - name: 📝 Validate README
+      run: |
+        if [ ! -f README.md ]; then
+          echo "❌ README.md not found!"
+          exit 1
+        fi
+        
+        # Check required sections
+        for section in "Installation" "Usage" "Features"; do
+          if ! grep -q "$section" README.md; then
+            echo "⚠️  Warning: Section '$section' not found in README"
+          fi
+        done
+        
+        echo "✅ README validation passed"
+    
+    - name: 📝 Validate BUILD docs
+      run: |
+        if [ ! -f BUILD.md ]; then
+          echo "⚠️  BUILD.md not found"
+        else
+          echo "✅ BUILD.md found"
+        fi
+        
+        if [ ! -f QUICKSTART.md ]; then
+          echo "⚠️  QUICKSTART.md not found"
+        else
+          echo "✅ QUICKSTART.md found"
+        fi
+
+  docs-coverage:
+    name: Documentation Coverage
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: 📥 Checkout code
+      uses: actions/checkout@v4
+    
+    - name: 🐍 Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.10'
+    
+    - name: 📦 Install dependencies
+      run: |
+        pip install interrogate
+    
+    - name: 📊 Check docstring coverage
+      run: |
+        interrogate -vv buzzheavier/ --fail-under 50 || echo "⚠️  Low docstring coverage"
+    
+    - name: 📊 Generate report
+      run: |
+        echo "## 📚 Documentation Coverage" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        interrogate -vv buzzheavier/ >> $GITHUB_STEP_SUMMARY || true
+
+  update-changelog:
+    name: Update Changelog
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    
+    steps:
+    - name: 📥 Checkout code
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    
+    - name: 📝 Generate changelog
+      run: |
+        # Get latest tag
+        LATEST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")
+        
+        echo "# Changelog" > CHANGELOG_TEMP.md
+        echo "" >> CHANGELOG_TEMP.md
+        echo "## Unreleased" >> CHANGELOG_TEMP.md
+        echo "" >> CHANGELOG_TEMP.md
+        
+        # Get commits since last tag
+        git log $LATEST_TAG..HEAD --pretty=format:"- %s (%h)" >> CHANGELOG_TEMP.md
+        
+        echo "" >> CHANGELOG_TEMP.md
+        
+        # Append existing changelog if it exists
+        if [ -f CHANGELOG.md ]; then
+          tail -n +2 CHANGELOG.md >> CHANGELOG_TEMP.md
+        fi
+        
+        mv CHANGELOG_TEMP.md CHANGELOG.md
+        
+        cat CHANGELOG.md

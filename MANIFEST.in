@@ -1,1 +1,27 @@
-include=__version__.py 
+# Include important files
+include README.md
+include LICENSE.md
+include __version__.py
+include buzzheavier/buzz.ini
+
+# Include compiled extensions
+include buzzheavier/*.pyd
+include buzzheavier/*.so
+include buzzheavier/*.dll
+
+# Exclude source generator.py after build
+global-exclude generator.py
+
+# Exclude build artifacts
+global-exclude *.pyc
+global-exclude *.pyo
+global-exclude __pycache__
+global-exclude *.c
+global-exclude *.cpp
+
+# Include package data
+recursive-include buzzheavier *.ini
+recursive-include buzzheavier *.pyd
+recursive-include buzzheavier *.so
+# Added entries (1 items) - 2025-10-22 13:11:36
+recursive-exclude buzzheavier generator.ini
