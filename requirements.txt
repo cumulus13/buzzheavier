@@ -1,13 +1,13 @@
 # Core dependencies
 parserheader
 rich
+richcolorlog
 configset
 pydebugger
 requests
 beautifulsoup4
 lxml
 clipboard
-richcolorlog
 
 # Development dependencies
 cython>=0.29.0
