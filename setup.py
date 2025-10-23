@@ -137,7 +137,7 @@ setup(
         'configset',
         'pydebugger',
         'requests',
-        'bs4',,
+        'bs4',
         'clipboard',
         'lxml',
         'richcolorlog'
