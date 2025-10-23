@@ -132,12 +132,12 @@ setup(
     package_data=package_data,
     exclude_package_data=exclude_package_data,
     install_requires=[
+        'parserheader',
         'rich',
         'configset',
         'pydebugger',
         'requests',
-        'bs4',
-        'parserheader',
+        'bs4',,
         'clipboard',
         'lxml',
         'richcolorlog'
