@@ -2,7 +2,7 @@ name: 📚 Documentation
 
 on:
   push:
-    branches: [ main ]
+    branches: [ dev ]
     paths:
       - '**.md'
       - 'docs/**'
@@ -84,7 +84,7 @@ jobs:
   update-changelog:
     name: Update Changelog
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
     
     steps:
     - name: 📥 Checkout code
