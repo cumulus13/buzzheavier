@@ -7,6 +7,7 @@ beautifulsoup4
 lxml
 parserheader
 clipboard
+richcolorlog
 
 # Development dependencies
 cython>=0.29.0

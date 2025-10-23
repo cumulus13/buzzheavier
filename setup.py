@@ -140,6 +140,7 @@ setup(
         'parserheader',
         'clipboard',
         'lxml',
+        'richcolorlog'
     ],
     setup_requires=[
         'cython>=0.29.0',  # Require Cython for building
