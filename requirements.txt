@@ -2,6 +2,7 @@
 parserheader
 requests
 rich
+progress_session
 richcolorlog
 configset
 pydebugger
