@@ -1,10 +1,10 @@
 # Core dependencies
+requests
 parserheader
 rich
 richcolorlog
 configset
 pydebugger
-requests
 beautifulsoup4
 lxml
 clipboard
