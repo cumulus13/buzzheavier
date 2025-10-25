@@ -1,6 +1,6 @@
 # Core dependencies
-requests
 parserheader
+requests
 rich
 richcolorlog
 configset
