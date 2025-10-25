@@ -21,7 +21,7 @@ try:
     CYTHON_AVAILABLE = True
 except ImportError:
     CYTHON_AVAILABLE = False
-    print("⚠️  Cython not available. Installing without compiled extension.")
+    print("️  Cython not available. Installing without compiled extension.")
 
 # Read the README file
 with io.open("README.md", "rt", encoding="utf8") as f:
@@ -67,11 +67,11 @@ class CustomBuildExt(build_ext):
     
     def run(self):
         if CYTHON_AVAILABLE:
-            print("🔨 Compiling generator.py with Cython...")
+            print(" Compiling generator.py with Cython...")
             build_ext.run(self)
-            print("✅ Cython compilation completed!")
+            print(" Cython compilation completed!")
         else:
-            print("⚠️  Skipping Cython compilation (Cython not available)")
+            print("️  Skipping Cython compilation (Cython not available)")
 
 class CustomInstall(install):
     """Custom install to remove .py file after .pyd is created"""
@@ -85,17 +85,17 @@ class CustomInstall(install):
                 generator_py = Path(self.install_lib) / "buzzheavier" / "generator.py"
                 if generator_py.exists():
                     generator_py.unlink()
-                    print(f"🗑️  Removed source file: {generator_py}")
+                    print(f"️  Removed source file: {generator_py}")
                 
                 # Also remove .c file if exists
                 generator_c = Path(self.install_lib) / "buzzheavier" / "generator.c"
                 if generator_c.exists():
                     generator_c.unlink()
-                    print(f"🗑️  Removed C file: {generator_c}")
+                    print(f"️  Removed C file: {generator_c}")
                     
-                print("✅ Cleanup completed!")
+                print(" Cleanup completed!")
             except Exception as e:
-                print(f"⚠️  Warning: Could not remove generator.py: {e}")
+                print(f"️  Warning: Could not remove generator.py: {e}")
 
 # Package data - exclude generator.py from package
 package_data = {
