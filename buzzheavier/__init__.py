@@ -32,3 +32,5 @@ __url__ = "https://github.com/cumulus13/buzzheavier"
 __license__ = "GPL"
 
 version = __version__
+
+__all__ = ['Buzz', 'version', '__author__', '__email__', '__description__', '__url__', '__license__']

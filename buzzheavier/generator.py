@@ -5,19 +5,24 @@
 # Description: Buzzheavier Link Download Generator
 # License: MIT
 
-from parserheader import ParserHeader
-from progress_session import ProgressSession
+import os
+import sys
+
 from richcolorlog import setup_logging
 logger = setup_logging()
-import os
+
+from parserheader import ParserHeader
+from progress_session import ProgressSession
 import re
 from urllib.parse import urlparse
 
-os.environ.update({'NO_LOGGING':'1'})
+# if not os.getenv('LOGGING') and not os.getenv('NOT_LOGGING'):
+# os.environ.update({'NO_LOGGING':'1'})
 
 class Generator:
     def __init__(self, url=None, cookies={}, download_path = os.getcwd()):
         self.sess = ProgressSession()
+        logger.debug(f"self.sess: {self.sess}")
         self.cookies = cookies
         self.url = url
         self.download_path = download_path
@@ -56,8 +61,9 @@ accept-encoding: gzip, br"""
         # If it's just a file ID (no http/https)
         if not url.startswith(('http://', 'https://')):
             # Clean any slashes
-            file_id = url.strip('/').split('/')[-1]
+            file_id = url.strip('/').split('/')
             if file_id:
+                file_id = file_id[len(file_id) - 1] #cython ready
                 return file_id
             return None
         
@@ -67,12 +73,14 @@ accept-encoding: gzip, br"""
         
         # Remove /download if present
         if path.endswith('/download'):
-            path = path[:-9]  # Remove '/download'
+            # path = path[:-9]  # Remove '/download'
+            path = path[len(path) - 9] #cython ready
         
         # Get the file ID (last part of path)
         parts = [p for p in path.split('/') if p.strip()]
         if parts:
-            file_id = parts[-1]
+            # file_id = parts[-1]
+            file_id = parts[len(parts) - 1] #cython ready
             logger.info(f"📋 Extracted file_id: {file_id}")
             return file_id
         
@@ -113,7 +121,11 @@ accept-encoding: gzip, br"""
         """
         # Use provided URL or stored URL
         url = url or self.url
-        
+        logger.info(f"url: {url}")  
+        logger.info(f"headers: {headers}")  
+        logger.info(f"cookies: {cookies}")  
+        logger.info(f"download_it: {download_it}")  
+
         if not url:
             logger.error("❌ No URL provided!")
             return False
@@ -174,13 +186,18 @@ accept-encoding: gzip, br"""
 
 # Usage examples
 if __name__ == '__main__':
+    os.environ.update({'LOGGING':'1'})
     # Test cases
-    test_urls = [
-        "https://buzzheavier.com/k4kbem6pepf9",
-        "https://buzzheavier.com/k4kbem6pepf9/download",
-        "https://buzzheavier.com/k4kbem6pepf9",
-        "k4kbem6pepf9",
-    ]
+    if len(sys.argv) > 1:
+        test_urls = sys.argv[1:]
+    else:
+        test_urls = [
+            "https://buzzheavier.com/k4kbem6pepf9",
+            "https://buzzheavier.com/k4kbem6pepf9/download",
+            "https://buzzheavier.com/k4kbem6pepf9",
+            "k4kbem6pepf9",
+        ]
+    logger.info(f"test_urls: {test_urls}")
     
     print("🧪 Testing Buzzheavier Generator\n")
     print("=" * 60)
@@ -190,8 +207,10 @@ if __name__ == '__main__':
         gen = Generator(url)
         result = gen.generator()
         
-        if result:
+        if result and not 'notfound' in result:
             print(f"✅ Success: {result}")
+        elif 'notfound' in result:
+            print(f"❌ Failed: link has expired !")
         else:
             print(f"❌ Failed to generate link")
         

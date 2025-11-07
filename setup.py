@@ -10,6 +10,7 @@ import io
 import os
 import sys
 from pathlib import Path
+from setuptools.dist import Distribution
 from setuptools import setup, find_packages, Extension
 from setuptools.command.build_ext import build_ext
 from setuptools.command.install import install
@@ -101,8 +102,7 @@ class CustomInstall(install):
 package_data = {
     'buzzheavier': [
         '*.ini',
-        '*.pyd',  # Include compiled .pyd files
-        '*.so',   # Include compiled .so files (Linux)
+        f'*{sys.version_info.major}{sys.version_info.minor}*.pyd'] if sys.platform == 'win32' else [f'*{sys.version_info.major}{sys.version_info.minor}*.so'
     ],
 }
 
@@ -110,6 +110,11 @@ package_data = {
 exclude_package_data = {
     'buzzheavier': ['generator.py'] if CYTHON_AVAILABLE else [],
 }
+
+class BinaryDistribution(Distribution):
+    """Distribution which always forces a binary package with platform name"""
+    def has_ext_modules(foo):
+        return True
 
 setup(
     name="buzzheavier",
@@ -155,14 +160,13 @@ setup(
     license_files=["LICENSE.md"],
     include_package_data=True,
     python_requires=">=3.9",
-    cmdclass={
-        'build_ext': CustomBuildExt,
-        'install': CustomInstall,
-    },
+    # cmdclass={
+    #     'build_ext': CustomBuildExt,
+    #     'install': CustomInstall,
+    # },
     classifiers=[
         "Development Status :: 5 - Production/Stable",
         "Intended Audience :: Developers",
-        'License :: OSI Approved :: GNU General Public License (GPL)',
         "Operating System :: OS Independent",
         "Programming Language :: Python",
         "Programming Language :: Python :: 3",
@@ -171,4 +175,6 @@ setup(
         "Programming Language :: Python :: 3.11",
         "Programming Language :: Python :: 3.12",
     ],
+    distclass=BinaryDistribution,
+    
 )

@@ -26,6 +26,10 @@ import base64
 import os
 import traceback
 from richcolorlog import setup_logging
+try:
+    from licface import CustomRichHelpFormatter
+except:
+    CustomRichHelpFormatter = argparse.RawDescriptionHelpFormatter
 
 logger = setup_logging(exceptions=['urllib'])
 
@@ -118,15 +122,16 @@ class Buzz:
         return ''
 
     @classmethod
-    def generate(cls, url, debug = False):
+    def generate(cls, url):
         """
         Generate direct download link from buzzheavier URL
         @return: tuple(direct_url: str, name: str, error: bool)
         """
-
-        if debug:
-            os.environ.update({"NO_LOGGING":"0"})
-            os.environ.pop("NO_LOGGING")
+        url = url.strip()
+        
+        # if debug:
+        #     os.environ.update({"NO_LOGGING":"0"})
+        #     os.environ.pop("NO_LOGGING")
 
         logger.info(f"GENERATOR_AVAILABLE: {GENERATOR_AVAILABLE}")
         try:
@@ -134,10 +139,12 @@ class Buzz:
             if GENERATOR_AVAILABLE:
                 cls._print_info(f"{cls.EMOJI['rocket']} Using optimized generator")
                 gen = Generator(url)
+                logger.debug(f"gen: {gen}")
                 direct_url = gen.generator()
                 logger.notice(f"direct_url: {direct_url}")
                 
-                if direct_url:
+                if direct_url and not 'notfound' in direct_url:
+                    print(f"✅ Generated Success")
                     # Get file name
                     p_url = urlparse(url)
                     base_url = f"{p_url.scheme}://{p_url.netloc}{p_url.path.rstrip('/download')}"
@@ -146,8 +153,12 @@ class Buzz:
                     logger.debug(f"name: {name}")
 
                     return direct_url, name, False
+                elif 'notfound' in direct_url:
+                    # cls._print_error("Failed link has expired !")
+                    return "", "", "Failed link has expired !"
                 else:
-                    return "", "", True
+                    # cls._print_error("Failed to generate link")
+                    return "", "", "failed to generate link"
             
             # Fallback to original method
             # Clean and prepare URL
@@ -207,6 +218,7 @@ class Buzz:
         except Exception as e:
             traceback.print_exc()
             cls._print_error(f"Error generating link: {str(e)}")
+            logger.error(f"Error generating link: {str(e)}")
             debug(error=str(e))
             return "", "", True
 
@@ -601,7 +613,7 @@ class Buzz:
     def usage(cls):
         parser = argparse.ArgumentParser(
             description=f"{cls.EMOJI['rocket']} Buzzheavier Link Generator & API Client",
-            formatter_class=argparse.RawDescriptionHelpFormatter,
+            formatter_class=CustomRichHelpFormatter,
             epilog="""
 Examples:
   # Generate direct download link
@@ -653,7 +665,7 @@ Examples:
         
         # Configuration
         parser.add_argument('--set-account-id', help='Set account ID in config', metavar='ID')
-        parser.add_argument('--debug', help = 'Debug mode')
+        parser.add_argument('--debug', help = 'Debug mode', action='store_true')
         parser.add_argument('-p', '--download-dir', help = "Save download to directory (url generator) with '-d'")
         
         if len(sys.argv) == 1:
@@ -662,6 +674,16 @@ Examples:
         
         args = parser.parse_args()
         
+        # logger.warning(f"os.getenv('NO_LOGGING'): {os.getenv('NO_LOGGING')}")
+        # logger.warning(f"os.getenv('LOGGING'): {os.getenv('LOGGING')}")
+
+        if args.debug:
+            os.environ.pop("NO_LOGGING")
+            os.environ.update({'LOGGING':'1'})
+
+        logger.warning(f"os.getenv('NO_LOGGING'): {os.getenv('NO_LOGGING')}")
+        logger.warning(f"os.getenv('LOGGING'): {os.getenv('LOGGING')}")
+
         # Configuration
         if args.set_account_id:
             cls.CONFIG.write_config('buzzheavier', 'account_id', args.set_account_id)
@@ -750,9 +772,11 @@ Examples:
             for url in args.URL:
                 console.print(f"\n{cls.EMOJI['link']} [bold]Processing:[/] [cyan]{url}[/]")
                 direct_url, name, error = cls.generate(url)
-                
+                logger.notice(f"direct_url: {direct_url}")
+                logger.alert(f"name: {name}")
+                logger.error(f"error: {error}")
                 if error:
-                    cls._print_error("Failed to generate direct link")
+                    cls._print_error(error)
                     console.print(f"{'─' * shutil.get_terminal_size()[0]}")
                     continue
                 

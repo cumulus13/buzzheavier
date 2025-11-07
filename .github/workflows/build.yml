@@ -3,6 +3,8 @@ name: 🔨 Build and Test
 on:
   push:
     branches: [ main, dev ]
+    tags:
+      - 'v*'
   pull_request:
     branches: [ main, dev ]
   workflow_dispatch:
@@ -25,18 +27,48 @@ jobs:
       uses: actions/setup-python@v5
       with:
         python-version: ${{ matrix.python-version }}
-        cache: 'pip'
+        # cache: 'pip'
 
-    - name: 📦 Install dependencies
-      run: |
-        python -m pip install --upgrade pip setuptools wheel
-        pip install cython
-        pip install -r requirements.txt
+    - name: Install cibuildwheel
+        run: python -m pip install cibuildwheel==2.16.2
 
-    - name: 🔨 Build Cython extension
-      run: |
-        python setup.py build_ext --inplace
+    # - name: 📦 Install dependencies
+    #   run: |
+    #     python -m pip install --upgrade pip setuptools wheel
+    #     pip install cython
+    #     pip install -r requirements.txt
 
+    # - name: 🔨 Build Cython extension
+    #   run: |
+    #     python setup.py build_ext --inplace
+
+    - name: Build wheels
+        run: python -m cibuildwheel --output-dir wheelhouse
+        env:
+          # Build for Python 3.9-3.13
+          CIBW_BUILD: cp39-* cp310-* cp311-* cp312-* cp313-*
+          
+          # IMPORTANT: Skip musllinux because it requires special handling
+          # Skip 32-bit builds
+          CIBW_SKIP: "*-win32 *-manylinux_i686 *-musllinux_*"
+          
+          # Install dependencies before build
+          CIBW_BEFORE_BUILD: >
+            pip install Cython setuptools wheel &&
+            python setup_compile.py build_ext --inplace &&
+            rm -f doode/dood.py doode/dood.pyx doode/dood.c doode/*.c || 
+            (del /f doode\dood.py doode\dood.pyx doode\dood.c 2>nul & exit 0)
+          
+          # Don't repair Linux wheels (skip auditwheel)
+          CIBW_REPAIR_WHEEL_COMMAND_LINUX: ""
+          
+          # Test installation
+          CIBW_TEST_COMMAND: python -c "import doode; print('✅ doode version:', doode.__version__)"
+          CIBW_TEST_SKIP: ""
+          
+          # Verbosity
+          CIBW_BUILD_VERBOSITY: 1
+      
     - name: ✅ Verify build
       shell: bash
       run: |
